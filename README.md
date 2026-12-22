@@ -37,7 +37,7 @@ To use the Arduino IDE instead, run `python scripts/build-sketch.py` and open th
 
 The serial monitor (115200 baud) prints the network state and the raw sensor values every two seconds.
 
-Open `web/index.html` directly in a browser to try the page without a card. It then runs on demo data and says so at the bottom.
+To try the page without a card, open the [online demo](https://yusseter.github.io/smart-field-monitoring/) or `web/index.html` in a browser. It then runs on demo data and says so at the bottom.
 
 ## Configuration
 

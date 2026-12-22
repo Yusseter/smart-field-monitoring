@@ -282,7 +282,7 @@
 const POLL_MS = 2000;
 const HISTORY_MS = 10 * 60 * 1000;
 const MIN_SPAN_MS = 60 * 1000;
-const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
+const DEMO = location.protocol === 'file:' || location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('demo');
 
 // scale: göstergenin ve grafiğin uçları; headline: ana başlıkta parsel adından sonra gelen cümle.
 const MEASUREMENTS = {

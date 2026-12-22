@@ -13,6 +13,6 @@ indent_style = space
 indent_size = 4
 
 # Structured text files
-[*.{json,jsonc,md}]
+[*.{json,jsonc,yml,md}]
 indent_style = space
 indent_size = 2

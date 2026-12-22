@@ -6,6 +6,7 @@
 
 - `src/`: Kart kodu; donanıma bağlı ayarlar yalnızca `config.h` içinde, alarm mantığı Arduino'ya bağlı olmayan `threshold.h` içinde
 - `web/`: Firmware'e gömülen tek dosyalık arayüz
+- `.github/workflows/`: `web/` klasörünü demo olarak GitHub Pages'te yayımlayan workflow
 - `scripts/`: Arduino IDE paketini `dist/` içine üreten script
 - `test/`: Alarm mantığının bilgisayarda çalışan testleri
 

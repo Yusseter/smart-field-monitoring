@@ -201,8 +201,50 @@
 	dialog .primary { background: var(--ok); border-color: var(--ok); color: #fff; }
 	#limit-error { min-height: 1.5rem; color: var(--alert); }
 
-	#demo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-	#demo p { margin-right: .5rem; }
+	.masthead div { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+	#test { margin-top: 1.25rem; padding: .875rem 1rem 1rem; border: 2px dashed var(--muted); border-radius: .5rem; }
+	#scenarios { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .625rem; }
+
+	/* Test modunda göstergenin çizgisi yerine aynı yerde sürüklenen bir düğme durur. */
+	.gauge input { display: none; }
+	.testing .needle { display: none; }
+	.testing .gauge { margin-block: .75rem .5rem; }
+	.testing .gauge input {
+		position: absolute;
+		top: 50%;
+		left: -.75rem;
+		display: block;
+		width: calc(100% + 1.5rem);
+		height: 2.25rem;
+		margin: 0;
+		transform: translateY(-50%);
+		appearance: none;
+		background: none;
+		cursor: grab;
+		touch-action: pan-y;
+	}
+	.gauge input::-webkit-slider-thumb { appearance: none; width: 1.5rem; height: 1.5rem; border: 3px solid var(--thumb, var(--ink)); border-radius: 50%; background: var(--surface); }
+	.gauge input::-moz-range-thumb { box-sizing: border-box; width: 1.5rem; height: 1.5rem; border: 3px solid var(--thumb, var(--ink)); border-radius: 50%; background: var(--surface); }
+	.gauge input::-moz-range-track { background: none; }
+	.reading[data-tone="alert"] input { --thumb: var(--alert); }
+
+	#messages { position: fixed; right: 1rem; bottom: 1rem; z-index: 1; display: grid; gap: .5rem; width: min(22rem, calc(100% - 2rem)); }
+	.message {
+		display: grid;
+		grid-template-columns: 1fr 2.75rem;
+		padding: .75rem .25rem .875rem 1rem;
+		border: 1px solid var(--line);
+		border-left: .375rem solid var(--alert);
+		border-radius: .5rem;
+		background: var(--surface);
+		box-shadow: 0 .5rem 1.5rem rgb(21 33 26 / .22);
+		animation: arrive .25s ease-out;
+	}
+	.message small { color: var(--muted); }
+	.message strong, .message span { display: block; white-space: pre-line; }
+	.message button { padding: 0; border-color: transparent; background: none; font-size: 1.375rem; }
+	@keyframes arrive { from { opacity: 0; transform: translateY(1rem); } }
 
 	.offline .field, .offline .history { opacity: .45; }
 	[hidden] { display: none !important; }
@@ -212,6 +254,8 @@
 	}
 	@media (max-width: 32rem) {
 		.field { grid-template-columns: 1fr; gap: 1rem; }
+		/* Dar ekranda yalnızca son mesaj görünür; diğerleri Olaylar listesinde. */
+		.message:not(:last-child) { display: none; }
 		.parcel .plot { height: 11rem; border-radius: .5rem .5rem 0 0 !important; }
 		.parcel .readings { border-radius: 0 0 .5rem .5rem !important; }
 	}
@@ -224,11 +268,19 @@
 <main>
 	<div class="masthead">
 		<p><strong>Akıllı Tarla İzleme Ağı</strong> <span id="updated"></span></p>
-		<button id="sound" aria-pressed="false">Sesli uyarı kapalı</button>
+		<div>
+			<button id="test-toggle" aria-pressed="false">Test modu</button>
+			<button id="sound" aria-pressed="false">Sesli uyarı kapalı</button>
+		</div>
 	</div>
 
 	<h1 id="headline" aria-live="polite">Karttan veri bekleniyor</h1>
 	<p id="comparison"></p>
+
+	<section id="test" aria-label="Test modu" hidden>
+		<p><strong>Test modu:</strong> Bu değerler karttan gelmiyor. Göstergelerdeki düğmeleri sürükle veya bir durum seç.</p>
+		<div id="scenarios"></div>
+	</section>
 
 	<section class="field" id="field" aria-label="Parseller"></section>
 
@@ -254,14 +306,12 @@
 		</section>
 		<section aria-labelledby="events-title">
 			<h2 id="events-title">Olaylar</h2>
-			<ul id="events"><li><span></span>Henüz bir uyarı olmadı.</li></ul>
+			<ul id="events"></ul>
 		</section>
 	</div>
-
-	<section id="demo" aria-label="Demo" hidden>
-		<p><strong>Demo:</strong> Bu değerler karttan gelmiyor.</p>
-	</section>
 </main>
+
+<div id="messages"></div>
 
 <dialog id="limits" aria-labelledby="limits-title">
 	<form id="limits-form" novalidate>
@@ -282,7 +332,9 @@
 const POLL_MS = 2000;
 const HISTORY_MS = 10 * 60 * 1000;
 const MIN_SPAN_MS = 60 * 1000;
-const DEMO = location.protocol === 'file:' || location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).has('demo');
+const MESSAGE_MS = 8000;
+// Sayfa karttan açılmadıysa yalnızca test modu çalışır.
+const NO_CARD = location.protocol === 'file:' || location.hostname.endsWith('.github.io');
 
 // scale: göstergenin ve grafiğin uçları; headline: ana başlıkta parsel adından sonra gelen cümle.
 const MEASUREMENTS = {
@@ -350,11 +402,15 @@ const views = OWNER.map((owner, index) => {
 		const edit = el('button', { className: 'edit', innerHTML: PENCIL, title: 'Aralığı değiştir' });
 		edit.setAttribute('aria-label', `${owner} ${label.toLocaleLowerCase('tr')} aralığını değiştir`);
 		edit.onclick = () => openLimits(index, key);
+		// Test modunda değeri değiştirir; aksi hâlde gizlidir.
+		const slider = el('input', { type: 'range', min: MEASUREMENTS[key].scale[0], max: MEASUREMENTS[key].scale[1], step: .5 });
+		slider.setAttribute('aria-label', `${owner} ${label.toLocaleLowerCase('tr')} test değeri`);
+		slider.oninput = () => update(test.setValue(index, key, slider.valueAsNumber));
 		const row = el('li', { className: 'reading' },
 			el('span', {}, el('span', { textContent: label }), el('br'), state), value, edit,
-			el('div', { className: 'gauge' }, range, needle));
+			el('div', { className: 'gauge' }, range, needle, slider));
 		readings.append(row);
-		items[key] = { row, value, state, range, needle };
+		items[key] = { row, value, state, range, needle, slider };
 	}
 	$('field').append(el('article', { className: 'parcel' }, plot, readings));
 	return { plot, moisture, items };
@@ -394,7 +450,9 @@ function renderParcels() {
 			view.range.style.left = `${from}%`;
 			view.range.style.width = `${position(item.max) - from}%`;
 			view.needle.hidden = item.value === null;
-			if (item.value !== null) view.needle.style.left = `${position(item.value)}%`;
+			if (item.value === null) continue;
+			view.needle.style.left = `${position(item.value)}%`;
+			if (!view.slider.matches(':active')) view.slider.value = item.value;
 		}
 	});
 }
@@ -434,17 +492,35 @@ function recordEvents(previous) {
 		if (isAlert(key, parcel[key])) {
 			text = alertText(index, key, now);
 			alarm = true;
+			showMessage(index, key, text);
 		} else if (key === 'rain' && now === 'high') text = `Parsel ${index + 1}'de yağmur başladı`;
 		else if (key === 'rain' && before === 'high') text = `Parsel ${index + 1}'de yağmur durdu`;
 		else text = `${OWNER[index]} ${MEASUREMENTS[key].label.toLocaleLowerCase('tr')} normale döndü`;
 		events.unshift({ t: Date.now(), text });
 	}));
 	events = events.slice(0, 12);
-	if (events.length) {
-		$('events').replaceChildren(...events.map(e =>
-			el('li', {}, el('time', { textContent: time(e.t).slice(0, 5) }), el('span', { textContent: e.text }))));
-	}
+	renderEvents();
 	if (alarm && audio) beep();
+}
+
+function renderEvents() {
+	$('events').replaceChildren(...events.map(e =>
+		el('li', {}, el('time', { textContent: time(e.t).slice(0, 5) }), el('span', { textContent: e.text }))));
+	if (!events.length) $('events').append(el('li', {}, el('span'), el('span', { textContent: 'Henüz bir uyarı olmadı.' })));
+}
+
+function showMessage(index, key, title) {
+	const item = parcels[index][key], { format, label } = MEASUREMENTS[key];
+	const detail = item.status === 'fault' ? 'Sensörün kablosunu kontrol et.'
+		: `${label} ${format(item.value)}\nUygun aralık ${format(item.min)} – ${format(item.max)}`.replaceAll(',0', '');
+	const close = el('button', { textContent: '×', onclick: () => message.remove() });
+	close.setAttribute('aria-label', 'Mesajı kapat');
+	const message = el('div', { className: 'message' },
+		el('div', {}, el('small', { textContent: `Yeni uyarı, ${time(Date.now()).slice(0, 5)}` }),
+			el('strong', { textContent: title }), el('span', { textContent: detail })), close);
+	$('messages').append(message);
+	while ($('messages').children.length > 3) $('messages').firstChild.remove();
+	setTimeout(() => message.remove(), MESSAGE_MS);
 }
 
 function beep() {
@@ -600,28 +676,43 @@ const card = {
 	},
 };
 
-function createDemo() {
-	const start = () => ({
-		soil: { value: 52, min: 30, max: 70, target: 52 },
-		temperature: { value: 22, min: 10, max: 30, target: 22 },
-		humidity: { value: 48, min: 30, max: 70, target: 48 },
-		rain: { value: 0, min: null, max: 23, target: 0 },
-	});
-	const state = [start(), start()];
-	state[1].soil.value = state[1].soil.target = 44;
-	const snapshot = () => state.map(parcel => Object.fromEntries(KEYS.map(key => {
-		const { value, min, max } = parcel[key];
-		return [key, { value, min, max, status: value > max ? 'high' : min !== null && value < min ? 'low' : 'normal' }];
-	})));
+// Alarmın kapanması için gereken pay; src/main.cpp içindeki değerlerle aynı.
+const HYSTERESIS = { soil: 3, temperature: 2, humidity: 3, rain: 5 };
 
-	const actions = [
-		["Parsel 2'yi kurut", () => { state[1].soil.target = 14; }],
-		["Parsel 2'yi sula", () => { state[1].soil.target = 58; }],
-		['Yağmuru başlat', () => state.forEach(p => { p.rain.target = 70; p.soil.target = 78; })],
-		['Yağmuru durdur', () => state.forEach(p => { p.rain.target = 0; p.soil.target = 55; })],
+function createTest() {
+	const NORMAL = [{ soil: 52, temperature: 22, humidity: 48, rain: 0 }, { soil: 44, temperature: 22, humidity: 48, rain: 0 }];
+	const item = (value, min, max) => ({ value, target: value, min, max, status: 'normal', fault: false });
+	const state = NORMAL.map(start => ({
+		soil: item(start.soil, 30, 70),
+		temperature: item(start.temperature, 10, 30),
+		humidity: item(start.humidity, 30, 70),
+		rain: item(start.rain, null, 23),
+	}));
+
+	function snapshot() {
+		return state.map(parcel => Object.fromEntries(KEYS.map(key => {
+			const item = parcel[key], { value, min, max } = item, margin = HYSTERESIS[key];
+			if (item.fault) item.status = 'fault';
+			else if (value > max) item.status = 'high';
+			else if (min !== null && value < min) item.status = 'low';
+			else if (!(item.status === 'high' && value > max - margin) && !(item.status === 'low' && value < min + margin)) item.status = 'normal';
+			return [key, { value: item.fault ? null : value, min, max, status: item.status }];
+		})));
+	}
+
+	const aim = (index, targets) => {
+		for (const [key, target] of Object.entries(targets)) Object.assign(state[index][key], { target, fault: false });
+	};
+	const scenarios = [
+		["Parsel 2'yi kurut", () => aim(1, { soil: 14 })],
+		["Parsel 2'yi sula", () => aim(1, { soil: 58 })],
+		['Yağmur yağdır', () => state.forEach((_, index) => aim(index, { rain: 70, soil: 78 }))],
+		['Havayı ısıt', () => state.forEach((_, index) => aim(index, { temperature: 36 }))],
+		['Sensörü kopar', () => { state[1].soil.fault = true; }],
+		['Normale döndür', () => NORMAL.forEach((start, index) => aim(index, start))],
 	];
-	$('demo').hidden = false;
-	$('demo').append(...actions.map(([textContent, onclick]) => el('button', { textContent, onclick })));
+	$('scenarios').append(...scenarios.map(([textContent, run]) =>
+		el('button', { textContent, onclick: () => { run(); update(snapshot()); } })));
 
 	return {
 		async read() {
@@ -632,15 +723,41 @@ function createDemo() {
 			}
 			return snapshot();
 		},
+		setValue(index, key, value) {
+			Object.assign(state[index][key], { value, target: value, fault: false });
+			return snapshot();
+		},
 		async setLimits(index, key, min, max) {
-			if (max - min <= 6) throw new Error('Aralık çok dar. En çok değerini yükselt veya en az değerini düşür.');
+			if (max - min <= 2 * HYSTERESIS[key]) throw new Error('Aralık çok dar. En çok değerini yükselt veya en az değerini düşür.');
 			Object.assign(state[index][key], { min: state[index][key].min === null ? null : min, max });
 			return snapshot();
 		},
 	};
 }
 
-const source = DEMO ? createDemo() : card;
+const test = createTest();
+let source = null;
+let timer = null;
+
+// Kart ve test değerleri birbirine karışmasın diye kaynak değişince geçmiş silinir.
+function use(next) {
+	source = next;
+	parcels = null;
+	history = [];
+	events = [];
+	hoverIndex = null;
+	const testing = source === test;
+	document.body.classList.toggle('testing', testing);
+	$('test').hidden = !testing;
+	$('test-toggle').setAttribute('aria-pressed', testing);
+	$('messages').replaceChildren();
+	renderEvents();
+	renderHistory();
+	poll();
+}
+
+$('test-toggle').hidden = NO_CARD;
+$('test-toggle').onclick = () => use(source === test ? card : test);
 
 function update(next) {
 	const previous = parcels;
@@ -651,8 +768,12 @@ function update(next) {
 }
 
 async function poll() {
+	clearTimeout(timer);
+	const from = source;
 	try {
-		update(await source.read());
+		const next = await from.read();
+		if (from !== source) return;
+		update(next);
 		const now = Date.now();
 		history.push({ t: now, values: parcels.map(p => Object.fromEntries(KEYS.map(key => [key, p[key].value]))) });
 		const expired = history.findIndex(p => p.t >= now - HISTORY_MS);
@@ -662,16 +783,16 @@ async function poll() {
 		$('updated').textContent = `son ölçüm ${time(now)}`;
 		document.body.classList.remove('offline');
 	} catch {
+		if (from !== source) return;
 		document.body.classList.add('offline');
 		setText($('headline'), 'Kartla bağlantı yok');
 		$('headline').classList.add('alert');
 		setText($('comparison'), 'Kartın Wi-Fi ağına bağlı olduğunu kontrol et. Sayfa kendiliğinden yeniden dener.');
 	}
-	setTimeout(poll, POLL_MS);
+	timer = setTimeout(poll, POLL_MS);
 }
 
-renderHistory();
-poll();
+use(NO_CARD || new URLSearchParams(location.search).has('test') ? test : card);
 </script>
 </body>
 </html>

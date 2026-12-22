@@ -6,7 +6,7 @@
 
 - `src/`: Kart kodu; donanıma bağlı ayarlar yalnızca `config.h` içinde, alarm mantığı Arduino'ya bağlı olmayan `threshold.h` içinde
 - `web/`: Firmware'e gömülen tek dosyalık arayüz
-- `.github/workflows/`: `web/` klasörünü demo olarak GitHub Pages'te yayımlayan workflow
+- `.github/workflows/`: `web/` klasörünü test modunda GitHub Pages'te yayımlayan workflow
 - `scripts/`: Arduino IDE paketini `dist/` içine üreten script
 - `test/`: Alarm mantığının bilgisayarda çalışan testleri
 
@@ -27,7 +27,7 @@ python scripts/build-sketch.py
 - Takımın kullandığı kart v2; diğer ortamlar yedek kart içindir.
 - `src/` içindeki dosyalar Arduino IDE paketine de girer; PlatformIO'ya özgü kod ekleme.
 - Arayüzde dış font, kütüphane veya CDN kullanma; kartın ağında internet yok.
-- Değerin durumuna (`normal`, `low`, `high`, `fault`) kart karar verir; sayfa yalnızca gösterir. `createDemo` bunun dışındadır.
-- `/api/data` alanlarını değiştirirsen `src/main.cpp`, `web/index.html` ve oradaki `createDemo` işlevini birlikte güncelle.
+- Değerin durumuna (`normal`, `low`, `high`, `fault`) kart karar verir; sayfa yalnızca gösterir. Test modunu çalıştıran `createTest` bunun dışındadır; oradaki `HYSTERESIS` değerlerini `src/main.cpp` ile aynı tut.
+- `/api/data` alanlarını değiştirirsen `src/main.cpp`, `web/index.html` ve oradaki `createTest` işlevini birlikte güncelle.
 - Analog sensörler için yalnızca `A0`-`A3` pinlerini kullan; bunlar üç kart modelinde de ADC1'e bağlı, ADC2 pinleri ise Wi-Fi açıkken okunmaz.
 - Yağmur bilgi olarak gösterilir, uyarı sayılmaz.

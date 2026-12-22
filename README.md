@@ -45,7 +45,7 @@ The "Test modu" button switches the page from the card's readings to simulated o
 
 ### Ask Your Field
 
-The online demo ends with a chat that answers farming questions in Turkish, using the values on the screen. An AI model writes the answers, so they can be wrong. Questions and values are sent to Cloudflare Workers AI. The chat is hidden on the card's own page, because the card's network has no internet connection.
+The online demo has a chat section that answers farming questions in Turkish, using the values on the screen. An AI model writes the answers, so they can be wrong. Questions and values are sent to Cloudflare Workers AI. The chat is hidden on the card's own page, because the card's network has no internet connection.
 
 ## Configuration
 

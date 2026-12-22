@@ -32,11 +32,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	main {
-		max-width: 72rem;
-		margin: 0 auto;
-		padding: 1.25rem 1rem 3rem;
-	}
+	main, .masthead { max-width: 120rem; margin: 0 auto; padding-inline: clamp(1rem, 2.5vw, 2.5rem); }
+	main { padding-block: 1.25rem 2rem; }
 
 	h1, h2, p { margin: 0; }
 	h2 { font-size: 1.125rem; line-height: 1.3; }
@@ -57,18 +54,23 @@
 	:focus-visible { outline: 3px solid var(--rain); outline-offset: 2px; }
 
 	.masthead {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
-		gap: .5rem 1rem;
+		gap: .5rem 1.5rem;
+		padding-top: .75rem;
 		color: var(--muted);
 	}
-	.masthead strong { color: var(--ink); }
+	.masthead strong { display: block; color: var(--ink); }
+	.masthead div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
+	#nav { display: flex; gap: .25rem; padding: .25rem; border-radius: .5rem; background: var(--track); }
+	#nav a { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: .375rem; color: inherit; text-decoration: none; }
+	#nav a:hover { color: var(--ink); }
+	#nav a[aria-current] { background: var(--surface); color: var(--ink); font-weight: 650; }
 
 	#headline {
-		margin: 1.25rem 0 .25rem;
-		font-size: clamp(1.75rem, 5vw, 3rem);
+		font-size: clamp(1.75rem, 3vw, 2.5rem);
 		line-height: 1.1;
 		letter-spacing: -.02em;
 		text-wrap: balance;
@@ -76,18 +78,21 @@
 	#headline.alert { color: var(--alert); }
 	#comparison { min-height: 1.5rem; color: var(--muted); }
 
+	/* Her bölümün solunda asıl içerik, sağında ona yardımcı olan bilgi durur. */
+	.view { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; gap: 1.5rem; margin-top: 1rem; }
+	.view aside { display: grid; gap: 1.5rem; }
+
 	/* Tarla: iki parsel tek bir arazinin parçası olarak yan yana durur. */
 	.field {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 0 .5rem;
-		margin-top: 1.25rem;
 	}
 	.parcel { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 0; }
 
 	.plot {
 		position: relative;
-		height: clamp(11rem, 26vw, 17rem);
+		height: var(--soil-height, clamp(11rem, 100vh - 37rem, 24rem));
 		overflow: hidden;
 		background: var(--soil, #b9c0bb);
 		transition: background-color 1s;
@@ -160,13 +165,12 @@
 	.gauge .needle { position: absolute; top: -.25rem; width: 3px; height: .875rem; margin-left: -1.5px; background: var(--ink); transition: left .5s; }
 	.reading[data-tone="alert"] .needle { background: var(--alert); }
 
-	.history { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
 	.tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
 	.legend { display: flex; gap: 1rem; font-size: .875rem; color: var(--muted); }
 	.legend span::before { content: ""; display: inline-block; width: 1.125rem; height: 2px; margin-right: .375rem; vertical-align: middle; background: var(--series); }
 
 	.chart { position: relative; margin-top: .5rem; background: var(--surface); border-radius: .5rem; }
-	.chart svg { display: block; width: 100%; height: 15rem; touch-action: pan-y; }
+	.chart svg { display: block; width: 100%; height: clamp(15rem, 100vh - 19rem, 50rem); touch-action: pan-y; }
 	.chart text { font-size: 12px; fill: var(--muted); }
 	.chart .grid { stroke: var(--track); }
 	.chart .cross { stroke: var(--muted); }
@@ -183,9 +187,7 @@
 	}
 	#tooltip div::before { content: ""; display: inline-block; width: .75rem; height: 2px; margin-right: .375rem; vertical-align: middle; background: var(--series); }
 
-	details { margin-top: .75rem; }
-	summary { padding: .5rem 0; cursor: pointer; }
-	table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+	table { width: 100%; margin-top: .75rem; border-collapse: collapse; font-size: .875rem; }
 	th, td { padding: .375rem 0; border-bottom: 1px solid var(--line); text-align: left; }
 
 	#events { margin: .75rem 0 0; padding: 0; list-style: none; }
@@ -203,8 +205,9 @@
 
 	.masthead div { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-	#test { margin-top: 1.25rem; padding: .875rem 1rem 1rem; border: 2px dashed var(--muted); border-radius: .5rem; }
-	#scenarios { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .625rem; }
+	#test { padding: .875rem 1rem 1rem; border: 2px dashed var(--muted); border-radius: .5rem; }
+	#scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .75rem; }
+	#scenarios button { padding: 0 .5rem; }
 
 	/* Test modunda göstergenin çizgisi yerine aynı yerde sürüklenen bir düğme durur. */
 	.gauge input { display: none; }
@@ -229,9 +232,9 @@
 	.gauge input::-moz-range-track { background: none; }
 	.reading[data-tone="alert"] input { --thumb: var(--alert); }
 
-	#chat { margin-top: 2rem; padding: 1rem; border-radius: .5rem; background: var(--surface); }
+	#chat { display: flex; flex-direction: column; height: calc(100vh - 12.5rem); min-height: 24rem; padding: 1.25rem; border-radius: .5rem; background: var(--surface); }
 	#chat small { color: var(--muted); }
-	#chat-log { display: flex; flex-direction: column; gap: .5rem; max-height: 22rem; margin: .75rem 0; overflow-y: auto; }
+	#chat-log { display: flex; flex-direction: column; gap: .5rem; flex: 1; margin: .75rem 0; overflow-y: auto; }
 	#chat-log p { max-width: 42rem; padding: .5rem .875rem; border-radius: .5rem; background: var(--page); white-space: pre-line; overflow-wrap: anywhere; }
 	#chat-log .question { align-self: flex-end; background: var(--ink); color: #fff; }
 	#chat-log .error { background: var(--alert-soft); color: var(--alert); }
@@ -257,11 +260,30 @@
 	.message button { padding: 0; border-color: transparent; background: none; font-size: 1.375rem; }
 	@keyframes arrive { from { opacity: 0; transform: translateY(1rem); } }
 
-	.offline .field, .offline .history { opacity: .45; }
+	.offline .view { opacity: .45; }
 	[hidden] { display: none !important; }
 
-	@media (max-width: 44rem) {
-		.history { grid-template-columns: minmax(0, 1fr); }
+	/* Geniş ekranda ölçümler ikişerli dizilir; tarla ve ölçümler kaydırmadan sığar. */
+	@media (min-width: 88rem) {
+		.view .field { --soil-height: clamp(11rem, 100vh - 26rem, 40rem); }
+		.readings { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem; }
+		.reading:nth-child(2) { border-top: 0; }
+	}
+	@media (max-width: 64rem) {
+		.view { grid-template-columns: minmax(0, 1fr); }
+		.view aside { display: contents; }
+		#test { order: -1; }
+		#scenarios { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+	}
+	@media (max-width: 48rem) {
+		body { padding-bottom: 4rem; }
+		.masthead { grid-template-columns: 1fr; }
+		.masthead div { justify-content: flex-start; }
+		#nav { position: fixed; inset: auto 0 0; z-index: 2; border-radius: 0; border-top: 1px solid var(--line); background: var(--surface); }
+		#nav a { flex: 1; padding: 0 .5rem; }
+		#nav a[aria-current] { background: var(--track); }
+		#messages { bottom: 4.5rem; }
+		#chat { height: calc(100vh - 19rem); }
 	}
 	@media (max-width: 32rem) {
 		.field { grid-template-columns: 1fr; gap: 1rem; }
@@ -276,61 +298,77 @@
 </style>
 </head>
 <body>
-<main>
-	<div class="masthead">
-		<p><strong>Akıllı Tarla İzleme Ağı</strong> <span id="updated"></span></p>
-		<div>
-			<button id="test-toggle" aria-pressed="false">Test modu</button>
-			<button id="sound" aria-pressed="false">Sesli uyarı kapalı</button>
-		</div>
+<header class="masthead">
+	<p><strong>Akıllı Tarla İzleme Ağı</strong> <span id="updated"></span></p>
+	<nav id="nav" aria-label="Bölümler">
+		<a href="#tarla">Tarla</a>
+		<a href="#grafik">Grafik</a>
+		<a href="#sor">Tarlana sor</a>
+	</nav>
+	<div>
+		<button id="test-toggle" aria-pressed="false">Test modu</button>
+		<button id="sound" aria-pressed="false">Sesli uyarı kapalı</button>
 	</div>
+</header>
 
+<main>
 	<h1 id="headline" aria-live="polite">Karttan veri bekleniyor</h1>
 	<p id="comparison"></p>
 
-	<section id="test" aria-label="Test modu" hidden>
-		<p><strong>Test modu:</strong> Bu değerler karttan gelmiyor. Göstergelerdeki düğmeleri sürükle veya bir durum seç.</p>
-		<div id="scenarios"></div>
-	</section>
+	<div class="view" id="tarla-view">
+		<section class="field" id="field" aria-label="Parseller"></section>
+		<aside>
+			<section id="test" aria-label="Test modu" hidden>
+				<p><strong>Test modu:</strong> Bu değerler karttan gelmiyor. Göstergelerdeki düğmeleri sürükle veya bir durum seç.</p>
+				<div id="scenarios"></div>
+			</section>
+			<section aria-labelledby="events-title">
+				<h2 id="events-title">Olaylar</h2>
+				<ul id="events"></ul>
+			</section>
+		</aside>
+	</div>
 
-	<section class="field" id="field" aria-label="Parseller"></section>
-
-	<div class="history">
-		<section aria-labelledby="chart-title">
-			<h2 id="chart-title">Son ölçümler</h2>
+	<div class="view" id="grafik-view" hidden>
+		<section aria-label="Grafik">
 			<div class="tabs" id="tabs"></div>
 			<div class="legend">
 				<span style="--series: var(--parcel-1)">Parsel 1</span>
 				<span style="--series: var(--parcel-2)">Parsel 2</span>
 			</div>
 			<div class="chart">
-				<svg id="chart" role="img" aria-labelledby="chart-title"></svg>
+				<svg id="chart" role="img" aria-label="Son ölçümlerin grafiği"></svg>
 				<div id="tooltip" hidden></div>
 			</div>
-			<details id="table-details">
-				<summary>Ölçümleri tablo olarak göster</summary>
-				<table>
-					<thead><tr><th>Saat</th><th>Parsel 1</th><th>Parsel 2</th></tr></thead>
-					<tbody id="rows"></tbody>
-				</table>
-			</details>
 		</section>
-		<section aria-labelledby="events-title">
-			<h2 id="events-title">Olaylar</h2>
-			<ul id="events"></ul>
+		<section aria-labelledby="table-title">
+			<h2 id="table-title">Son ölçümler</h2>
+			<table>
+				<thead><tr><th>Saat</th><th>Parsel 1</th><th>Parsel 2</th></tr></thead>
+				<tbody id="rows"></tbody>
+			</table>
 		</section>
 	</div>
 
-	<section id="chat" aria-labelledby="chat-title" hidden>
-		<h2 id="chat-title">Tarlana sor</h2>
-		<small>Cevapları yapay zekâ yazar ve yanılabilir. Sorun ve ekrandaki ölçümler Cloudflare'e gönderilir.</small>
-		<div id="chat-log" role="log"></div>
-		<div id="suggestions"></div>
-		<form id="chat-form">
-			<input id="question" maxlength="300" autocomplete="off" placeholder="Tarlan hakkında bir soru yaz" aria-label="Soru">
-			<button id="ask">Sor</button>
-		</form>
-	</section>
+	<div class="view" id="sor-view" hidden>
+		<section id="chat" aria-labelledby="chat-title">
+			<h2 id="chat-title">Tarlana sor</h2>
+			<small>Cevapları yapay zekâ yazar ve yanılabilir. Sorun ve ekrandaki ölçümler Cloudflare'e gönderilir.</small>
+			<div id="chat-log" role="log"></div>
+			<div id="suggestions"></div>
+			<form id="chat-form">
+				<input id="question" maxlength="300" autocomplete="off" placeholder="Tarlan hakkında bir soru yaz" aria-label="Soru">
+				<button id="ask">Sor</button>
+			</form>
+		</section>
+		<section aria-labelledby="now-title">
+			<h2 id="now-title">Şu anki ölçümler</h2>
+			<table>
+				<thead><tr><th>Ölçüm</th><th>Parsel 1</th><th>Parsel 2</th></tr></thead>
+				<tbody id="now"></tbody>
+			</table>
+		</section>
+	</div>
 </main>
 
 <div id="messages"></div>
@@ -364,7 +402,7 @@ const NO_CARD = location.protocol === 'file:' || location.hostname.endsWith('.gi
 const MEASUREMENTS = {
 	soil: { label: 'Toprak nemi', scale: [0, 100], format: v => `%${Math.round(v)}`,
 		low: 'Kuru', high: 'Fazla ıslak', headline: { low: 'toprağı kuru', high: 'toprağı fazla ıslak' } },
-	temperature: { label: 'Sıcaklık', scale: [0, 50], format: v => `${v.toFixed(1).replace('.', ',')} °C`,
+	temperature: { label: 'Sıcaklık', scale: [0, 50], format: v => `${v.toFixed(1).replace('.', ',')}\u00a0°C`,
 		low: 'Soğuk', high: 'Sıcak', headline: { low: 'havası soğuk', high: 'havası sıcak' } },
 	humidity: { label: 'Hava nemi', scale: [0, 100], format: v => `%${Math.round(v)}`,
 		low: 'Kuru', high: 'Fazla nemli', headline: { low: 'havası kuru', high: 'havası fazla nemli' } },
@@ -450,7 +488,7 @@ function stateText(key, item) {
 	const m = MEASUREMENTS[key];
 	if (item.status === 'fault') return 'Sensörden veri gelmiyor';
 	if (key === 'rain') return item.status === 'high' ? m.high : m.normal;
-	const range = `${m.format(item.min)} – ${m.format(item.max)}`.replaceAll(',0', '');
+	const range = `${m.format(item.min)} – ${m.format(item.max)}`.replaceAll(',0', '').replace('\u00a0°C', '');
 	return item.status === 'normal' ? `Uygun aralık ${range}` : `${m[item.status]}, uygun aralık ${range}`;
 }
 
@@ -479,6 +517,11 @@ function renderParcels() {
 			if (!view.slider.matches(':active')) view.slider.value = item.value;
 		}
 	});
+}
+
+function renderNow() {
+	$('now').replaceChildren(...KEYS.map(key => el('tr', {}, el('td', { textContent: MEASUREMENTS[key].label }),
+		...parcels.map(parcel => el('td', { textContent: parcel[key].value === null ? '–' : MEASUREMENTS[key].format(parcel[key].value) })))));
 }
 
 function alertText(index, key, status) {
@@ -536,7 +579,7 @@ function renderEvents() {
 function showMessage(index, key, title) {
 	const item = parcels[index][key], { format, label } = MEASUREMENTS[key];
 	const detail = item.status === 'fault' ? 'Sensörün kablosunu kontrol et.'
-		: `${label} ${format(item.value)}\nUygun aralık ${format(item.min)} – ${format(item.max)}`.replaceAll(',0', '');
+		: `${label} ${format(item.value)}\nUygun aralık ${format(item.min)} – ${format(item.max)}`.replaceAll(',0', '').replace('\u00a0°C', '');
 	const close = el('button', { textContent: '×', onclick: () => message.remove() });
 	close.setAttribute('aria-label', 'Mesajı kapat');
 	const message = el('div', { className: 'message' },
@@ -582,6 +625,7 @@ const PAD = { left: 48, right: 16, top: 16, bottom: 28 };
 const span = () => Math.max(MIN_SPAN_MS, history.length ? history.at(-1).t - history[0].t : 0);
 
 function renderHistory() {
+	if ($('grafik-view').hidden) return;
 	const svg = $('chart'), width = svg.clientWidth, height = svg.clientHeight;
 	const { scale: [low, high], format } = MEASUREMENTS[selected];
 	const end = history.at(-1)?.t ?? Date.now();
@@ -592,7 +636,7 @@ function renderHistory() {
 	for (let i = 0; i <= 2; i++) {
 		const v = low + (high - low) * i / 2;
 		content += `<line class="grid" x1="${PAD.left}" x2="${width - PAD.right}" y1="${y(v)}" y2="${y(v)}"/>
-			<text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${selected === 'temperature' ? `${v} °C` : format(v)}</text>`;
+			<text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${selected === 'temperature' ? `${v}\u00a0°C` : format(v)}</text>`;
 	}
 	content += `<text x="${PAD.left}" y="${height - 8}">${Math.round(span() / 60000)} dk önce</text>
 		<text x="${width - PAD.right}" y="${height - 8}" text-anchor="end">Şimdi</text>`;
@@ -623,11 +667,9 @@ function renderHistory() {
 	}
 	svg.innerHTML = content;
 
-	if ($('table-details').open) {
-		$('rows').replaceChildren(...history.slice(-15).reverse().map(p => el('tr', {},
-			el('td', { textContent: time(p.t) }),
-			...p.values.map(v => el('td', { textContent: v[selected] === null ? '–' : format(v[selected]) })))));
-	}
+	$('rows').replaceChildren(...history.slice(-12).reverse().map(p => el('tr', {},
+		el('td', { textContent: time(p.t) }),
+		...p.values.map(v => el('td', { textContent: v[selected] === null ? '–' : format(v[selected]) })))));
 }
 
 $('chart').onpointermove = event => {
@@ -639,7 +681,6 @@ $('chart').onpointermove = event => {
 	renderHistory();
 };
 $('chart').onpointerleave = () => { hoverIndex = null; renderHistory(); };
-$('table-details').ontoggle = renderHistory;
 addEventListener('resize', renderHistory);
 
 /* Aralık değiştirme */
@@ -722,7 +763,24 @@ $('chat-form').onsubmit = event => {
 	$('question').value = '';
 	ask(question);
 };
-$('chat').hidden = !CHAT_URL || !NO_CARD;
+
+/* Bölümler */
+
+const VIEWS = NO_CARD && CHAT_URL ? ['tarla', 'grafik', 'sor'] : ['tarla', 'grafik'];
+
+function showView() {
+	const current = VIEWS.find(view => location.hash === `#${view}`) ?? VIEWS[0];
+	for (const link of $('nav').children) {
+		const view = link.hash.slice(1);
+		link.hidden = !VIEWS.includes(view);
+		link.ariaCurrent = view === current ? 'page' : null;
+		$(`${view}-view`).hidden = view !== current;
+	}
+	scrollTo(0, 0);
+	renderHistory();
+}
+
+addEventListener('hashchange', showView);
 
 /* Veri kaynağı */
 
@@ -837,6 +895,7 @@ function update(next) {
 	parcels = next;
 	recordEvents(previous);
 	renderParcels();
+	renderNow();
 	renderHeadline();
 }
 
@@ -865,6 +924,7 @@ async function poll() {
 	timer = setTimeout(poll, POLL_MS);
 }
 
+showView();
 use(NO_CARD || new URLSearchParams(location.search).has('test') ? test : card);
 </script>
 </body>

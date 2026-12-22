@@ -12,9 +12,11 @@ The card opens its own Wi-Fi network, so no internet connection is needed. It co
 
 | Card | Command |
 | --- | --- |
+| Deneyap Kart 1A v2 (default) | `pio run -e deneyapkart1Av2 -t upload` |
 | Deneyap Kart 1A | `pio run -e deneyapkart1A -t upload` |
-| Deneyap Kart 1A v2 | `pio run -e deneyapkart1Av2 -t upload` |
 | Deneyap Kart | `pio run -e deneyapkart -t upload` |
+
+To use the Arduino IDE instead, run `python scripts/build-sketch.py` and open the sketch inside `dist/smart-field-monitoring.zip`. It needs the Deneyap Kart board package and the "DHT sensor library for ESPx" library.
 
 ## Wiring
 
@@ -33,14 +35,17 @@ The card opens its own Wi-Fi network, so no internet connection is needed. It co
 2. Open `http://192.168.4.1` in the browser. If the phone warns that the network has no internet, stay connected.
 3. Use the pencil button next to a measurement to change its range. The card remembers the ranges after a restart.
 
+The serial monitor (115200 baud) prints the network state and the raw sensor values every two seconds.
+
 Open `web/index.html` directly in a browser to try the page without a card. It then runs on demo data and says so at the bottom.
 
 ## Configuration
 
-`src/config.h` holds the network name and password, the pins, the measurement interval and the sensor calibration. To calibrate a sensor, write the raw values it gives when completely dry and completely wet.
+`src/config.h` holds the network name and password, the pins, the measurement interval and the sensor calibration. To calibrate a sensor, write the raw values the serial monitor shows when it is completely dry and completely wet.
 
 ## Project Structure
 
 - `src/`: firmware, settings and the alarm logic
 - `web/`: the web page embedded in the firmware
+- `scripts/`: the Arduino IDE package builder
 - `test/`: tests of the alarm logic, run with `pio test -e native`

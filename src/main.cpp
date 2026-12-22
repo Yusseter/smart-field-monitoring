@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <DHT.h>
+#include <DHTesp.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -13,7 +13,9 @@ const int MEASUREMENT_COUNT = 4;
 
 struct Parcel {
 	const ParcelPins& pins;
-	DHT dht;
+	DHTesp dht;
+	int soilRaw = 0;
+	int rainRaw = 0;
 	Measurement measurements[MEASUREMENT_COUNT] = {
 		{"soil", 30, 70, 3},
 		{"temperature", 10, 30, 2},
@@ -21,22 +23,26 @@ struct Parcel {
 		{"rain", 0, 23, 5, true},
 	};
 
-	explicit Parcel(const ParcelPins& pins) : pins(pins), dht(pins.dht, DHT11) {}
+	explicit Parcel(const ParcelPins& pins) : pins(pins) {}
 };
 
 Parcel parcels[PARCEL_COUNT] = {Parcel(PARCEL_PINS[0]), Parcel(PARCEL_PINS[1])};
 WebServer server(80);
 Preferences preferences;
 unsigned long lastMeasureMs = 0;
+bool wifiReady = false;
 
-// 0 okuması kopuk veya kısa devre sensör demektir; kuru sensör 4095'e yakın okur.
-float readPercent(uint8_t pin, int rawDry, int rawWet) {
+int readAverage(uint8_t pin) {
 	int total = 0;
 	for (int i = 0; i < 8; i++) {
 		total += analogRead(pin);
 		delay(2);
 	}
-	int raw = total / 8;
+	return total / 8;
+}
+
+// 0 okuması kopuk veya kısa devre sensör demektir; kuru sensör 4095'e yakın okur.
+float sensorPercent(int raw, int rawDry, int rawWet) {
 	return raw == 0 ? NAN : toPercent(raw, rawDry, rawWet);
 }
 
@@ -68,12 +74,26 @@ String dataJson() {
 
 void measure() {
 	for (Parcel& parcel : parcels) {
-		parcel.measurements[0].update(readPercent(parcel.pins.soil, SOIL_RAW_DRY, SOIL_RAW_WET));
-		parcel.measurements[1].update(parcel.dht.readTemperature());
-		parcel.measurements[2].update(parcel.dht.readHumidity());
-		parcel.measurements[3].update(readPercent(parcel.pins.rain, RAIN_RAW_DRY, RAIN_RAW_WET));
+		parcel.soilRaw = readAverage(parcel.pins.soil);
+		parcel.rainRaw = readAverage(parcel.pins.rain);
+		TempAndHumidity air = parcel.dht.getTempAndHumidity();
+		parcel.measurements[0].update(sensorPercent(parcel.soilRaw, SOIL_RAW_DRY, SOIL_RAW_WET));
+		parcel.measurements[1].update(air.temperature);
+		parcel.measurements[2].update(air.humidity);
+		parcel.measurements[3].update(sensorPercent(parcel.rainRaw, RAIN_RAW_DRY, RAIN_RAW_WET));
 	}
-	Serial.println(dataJson());
+}
+
+// Ağ bilgisi her seferinde yazılır; seri monitör açılıştan sonra bağlanınca ilk satırlar görünmez.
+void printReport() {
+	Serial.printf("Wi-Fi: %s %s, adres: http://%s, bagli cihaz: %d\n", WIFI_NAME, wifiReady ? "acik" : "ACILAMADI",
+		WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum());
+	for (int p = 0; p < PARCEL_COUNT; p++) {
+		const Measurement* items = parcels[p].measurements;
+		Serial.printf("Parsel %d: toprak %%%.0f (ham %d, %s), sicaklik %.1f C (%s), nem %%%.0f (%s), yagmur %%%.0f (ham %d, %s)\n",
+			p + 1, items[0].value, parcels[p].soilRaw, statusName(items[0].status), items[1].value, statusName(items[1].status),
+			items[2].value, statusName(items[2].status), items[3].value, parcels[p].rainRaw, statusName(items[3].status));
+	}
 }
 
 String limitKey(int parcel, int measurement, const char* limit) {
@@ -120,16 +140,12 @@ void handleLimits() {
 void setup() {
 	Serial.begin(115200);
 	analogReadResolution(12);
-	for (Parcel& parcel : parcels) parcel.dht.begin();
+	for (Parcel& parcel : parcels) parcel.dht.setup(parcel.pins.dht, DHTesp::DHT11);
 	preferences.begin("limits");
 	loadLimits();
 
 	WiFi.mode(WIFI_AP);
-	if (WiFi.softAP(WIFI_NAME, WIFI_PASSWORD, WIFI_CHANNEL)) {
-		Serial.printf("Ag acildi: %s, adres: http://%s\n", WIFI_NAME, WiFi.softAPIP().toString().c_str());
-	} else {
-		Serial.println("HATA: Wi-Fi agi acilamadi");
-	}
+	wifiReady = WiFi.softAP(WIFI_NAME, WIFI_PASSWORD, WIFI_CHANNEL);
 
 	server.on("/", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", INDEX_HTML); });
 	server.on("/api/data", HTTP_GET, [] { server.send(200, "application/json", dataJson()); });
@@ -142,5 +158,6 @@ void loop() {
 	if (lastMeasureMs == 0 || millis() - lastMeasureMs >= MEASURE_INTERVAL_MS) {
 		lastMeasureMs = millis();
 		measure();
+		printReport();
 	}
 }

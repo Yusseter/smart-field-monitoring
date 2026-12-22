@@ -27,3 +27,6 @@ wip/
 
 # PlatformIO files
 .pio/
+
+# Release output
+dist/

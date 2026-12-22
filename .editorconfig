@@ -7,6 +7,11 @@ indent_style = tab
 indent_size = 4
 tab_width = 4
 
+# Python files
+[*.py]
+indent_style = space
+indent_size = 4
+
 # Structured text files
 [*.{json,jsonc,md}]
 indent_style = space

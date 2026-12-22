@@ -28,5 +28,9 @@ wip/
 # PlatformIO files
 .pio/
 
+# Wrangler files
+.wrangler/
+.dev.vars
+
 # Release output
 dist/

@@ -43,6 +43,10 @@ To try the page without a card, open the [online demo](https://yusseter.github.i
 
 The "Test modu" button switches the page from the card's readings to simulated ones. Drag the handles on the gauges to change a value, or pick a scenario such as drought, rain or a disconnected sensor, and the page raises the same warnings as with real sensors. The page always states that these values do not come from the card. Open `http://192.168.4.1/?test` to start in this mode.
 
+### Ask Your Field
+
+The online demo ends with a chat that answers farming questions in Turkish, using the values on the screen. An AI model writes the answers, so they can be wrong. Questions and values are sent to Cloudflare Workers AI. The chat is hidden on the card's own page, because the card's network has no internet connection.
+
 ## Configuration
 
 `src/config.h` holds the network name and password, the pins, the measurement interval and the sensor calibration. To calibrate a sensor, write the raw values the serial monitor shows when it is completely dry and completely wet.
@@ -51,5 +55,6 @@ The "Test modu" button switches the page from the card's readings to simulated o
 
 - `src/`: firmware, settings and the alarm logic
 - `web/`: the web page embedded in the firmware
+- `chat/`: the Cloudflare Worker behind the chat, deployed with `npx wrangler deploy` from that folder
 - `scripts/`: the Arduino IDE package builder
 - `test/`: tests of the alarm logic, run with `pio test -e native`

@@ -229,6 +229,17 @@
 	.gauge input::-moz-range-track { background: none; }
 	.reading[data-tone="alert"] input { --thumb: var(--alert); }
 
+	#chat { margin-top: 2rem; padding: 1rem; border-radius: .5rem; background: var(--surface); }
+	#chat small { color: var(--muted); }
+	#chat-log { display: flex; flex-direction: column; gap: .5rem; max-height: 22rem; margin: .75rem 0; overflow-y: auto; }
+	#chat-log p { max-width: 42rem; padding: .5rem .875rem; border-radius: .5rem; background: var(--page); white-space: pre-line; overflow-wrap: anywhere; }
+	#chat-log .question { align-self: flex-end; background: var(--ink); color: #fff; }
+	#chat-log .error { background: var(--alert-soft); color: var(--alert); }
+	#suggestions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+	#chat form { display: flex; gap: .5rem; }
+	#chat input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--muted); border-radius: .375rem; }
+	#chat button:disabled { opacity: .5; cursor: default; }
+
 	#messages { position: fixed; right: 1rem; bottom: 1rem; z-index: 1; display: grid; gap: .5rem; width: min(22rem, calc(100% - 2rem)); }
 	.message {
 		display: grid;
@@ -309,6 +320,17 @@
 			<ul id="events"></ul>
 		</section>
 	</div>
+
+	<section id="chat" aria-labelledby="chat-title" hidden>
+		<h2 id="chat-title">Tarlana sor</h2>
+		<small>Cevapları yapay zekâ yazar ve yanılabilir. Sorun ve ekrandaki ölçümler Cloudflare'e gönderilir.</small>
+		<div id="chat-log" role="log"></div>
+		<div id="suggestions"></div>
+		<form id="chat-form">
+			<input id="question" maxlength="300" autocomplete="off" placeholder="Tarlan hakkında bir soru yaz" aria-label="Soru">
+			<button id="ask">Sor</button>
+		</form>
+	</section>
 </main>
 
 <div id="messages"></div>
@@ -333,6 +355,8 @@ const POLL_MS = 2000;
 const HISTORY_MS = 10 * 60 * 1000;
 const MIN_SPAN_MS = 60 * 1000;
 const MESSAGE_MS = 8000;
+// Kartın ağında internet olmadığı için sohbet yalnızca internetteki sitede açılır; adres boşsa gizli kalır.
+const CHAT_URL = 'https://smart-field-chat.yusseter.workers.dev';
 // Sayfa karttan açılmadıysa yalnızca test modu çalışır.
 const NO_CARD = location.protocol === 'file:' || location.hostname.endsWith('.github.io');
 
@@ -650,6 +674,55 @@ $('limits-form').onsubmit = async event => {
 		$('limit-error').textContent = error.message;
 	}
 };
+
+/* Sohbet */
+
+const SUGGESTIONS = ['Tarlamın durumu nasıl?', 'Bugün sulamalı mıyım?', 'Parseller arasında neden fark olabilir?'];
+let conversation = [];
+
+function addLine(text, className = '') {
+	const line = el('p', { textContent: text, className });
+	$('chat-log').append(line);
+	$('chat-log').scrollTop = $('chat-log').scrollHeight;
+	return line;
+}
+
+async function ask(question) {
+	if (!question || !parcels || $('ask').disabled) return;
+	const buttons = $('chat').querySelectorAll('button');
+	buttons.forEach(button => { button.disabled = true; });
+	addLine(question, 'question');
+	const waiting = addLine('Cevap yazılıyor…');
+	const messages = [...conversation, { role: 'user', content: question }];
+	try {
+		const response = await fetch(CHAT_URL, {
+			method: 'POST',
+			body: JSON.stringify({ messages, parcels }),
+			signal: AbortSignal.timeout(30000),
+		});
+		const { answer, error } = await response.json();
+		waiting.remove();
+		if (!response.ok) addLine(error, 'error');
+		else {
+			addLine(answer);
+			conversation = [...messages, { role: 'assistant', content: answer }].slice(-6);
+		}
+	} catch {
+		waiting.remove();
+		addLine('Cevap alınamadı. İnternet bağlantını kontrol edip yeniden dene.', 'error');
+	}
+	buttons.forEach(button => { button.disabled = false; });
+}
+
+$('suggestions').append(...SUGGESTIONS.map(text => el('button', { textContent: text, onclick: () => ask(text) })));
+$('chat-form').onsubmit = event => {
+	event.preventDefault();
+	const question = $('question').value.trim();
+	if ($('ask').disabled) return;
+	$('question').value = '';
+	ask(question);
+};
+$('chat').hidden = !CHAT_URL || !NO_CARD;
 
 /* Veri kaynağı */
 

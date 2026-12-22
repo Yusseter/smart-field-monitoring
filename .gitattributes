@@ -1,0 +1,14 @@
+# Default
+* text=auto
+
+# Text files
+*.json text eol=lf
+*.jsonc text eol=lf
+*.md text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.html text eol=lf
+*.ini text eol=lf
+.editorconfig text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf

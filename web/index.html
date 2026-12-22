@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akıllı Tarla İzleme Ağı</title>
+<link rel="icon" href="data:,">
+<style>
+	:root {
+		--page: #edf1ee;
+		--surface: #ffffff;
+		--ink: #15211a;
+		--muted: #55635a;
+		--line: #cfd8d1;
+		--track: #dfe6e1;
+		--range: #5b9a6f;
+		--ok: #1f6b3a;
+		--alert: #b3261e;
+		--alert-soft: #fbe9e7;
+		--rain: #1d5fbf;
+		--parcel-1: #1d5fbf;
+		--parcel-2: #c2571a;
+	}
+
+	* { box-sizing: border-box; }
+
+	body {
+		margin: 0;
+		background: var(--page);
+		color: var(--ink);
+		font: 100%/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+		font-variant-numeric: tabular-nums;
+	}
+
+	main {
+		max-width: 72rem;
+		margin: 0 auto;
+		padding: 1.25rem 1rem 3rem;
+	}
+
+	h1, h2, p { margin: 0; }
+	h2 { font-size: 1.125rem; line-height: 1.3; }
+
+	button, input { font: inherit; color: inherit; }
+
+	button {
+		min-height: 2.75rem;
+		padding: 0 1rem;
+		border: 1px solid var(--line);
+		border-radius: .375rem;
+		background: var(--surface);
+		cursor: pointer;
+	}
+	button:hover { border-color: var(--muted); }
+	button:active { background: var(--track); }
+	button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+	:focus-visible { outline: 3px solid var(--rain); outline-offset: 2px; }
+
+	.masthead {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: .5rem 1rem;
+		color: var(--muted);
+	}
+	.masthead strong { color: var(--ink); }
+
+	#headline {
+		margin: 1.25rem 0 .25rem;
+		font-size: clamp(1.75rem, 5vw, 3rem);
+		line-height: 1.1;
+		letter-spacing: -.02em;
+		text-wrap: balance;
+	}
+	#headline.alert { color: var(--alert); }
+	#comparison { min-height: 1.5rem; color: var(--muted); }
+
+	/* Tarla: iki parsel tek bir arazinin parçası olarak yan yana durur. */
+	.field {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 .5rem;
+		margin-top: 1.25rem;
+	}
+	.parcel { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 0; }
+
+	.plot {
+		position: relative;
+		height: clamp(11rem, 26vw, 17rem);
+		overflow: hidden;
+		background: var(--soil, #b9c0bb);
+		transition: background-color 1s;
+	}
+	.parcel:first-child .plot { border-top-left-radius: .5rem; }
+	.parcel:last-child .plot { border-top-right-radius: .5rem; }
+	.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.furrow { stroke: #000; stroke-opacity: .2; stroke-width: 3; }
+	.leaf { fill: #6fae4e; stroke: #24491c; stroke-width: .75; transition: fill 1s; }
+	.plot[data-soil="low"] .leaf { fill: #d3b04a; }
+	.plot[data-soil="fault"] .leaf { fill: #a3aaa5; }
+	.drops { display: none; }
+	.plot[data-rain="true"] .drops { display: block; animation: fall .7s linear infinite; }
+	@keyframes fall { to { transform: translateY(36px); } }
+
+	.sign {
+		position: absolute;
+		left: 1rem;
+		bottom: 1rem;
+		padding: .5rem .875rem .625rem;
+		border-radius: .25rem;
+		background: var(--surface);
+	}
+	.sign h2 { font-size: 1rem; }
+	.sign .moisture {
+		display: block;
+		font-size: clamp(2.25rem, 7vw, 3.75rem);
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: -.03em;
+	}
+	.sign small { font-size: .875rem; color: var(--muted); }
+
+	.readings {
+		margin: 0;
+		padding: .25rem 1rem;
+		list-style: none;
+		background: var(--surface);
+	}
+	.parcel:first-child .readings { border-bottom-left-radius: .5rem; }
+	.parcel:last-child .readings { border-bottom-right-radius: .5rem; }
+
+	.reading {
+		display: grid;
+		grid-template-columns: 1fr auto 2.75rem;
+		align-items: center;
+		gap: 0 .75rem;
+		padding: .625rem 0;
+	}
+	.reading + .reading { border-top: 1px solid var(--line); }
+	.reading .value { font-size: 1.25rem; font-weight: 650; }
+	.reading .state { font-size: .875rem; color: var(--muted); }
+	.reading[data-tone="alert"] .state { color: var(--alert); font-weight: 650; }
+	.reading[data-tone="rain"] .state { color: var(--rain); font-weight: 650; }
+	.reading .edit {
+		grid-column: 3;
+		grid-row: 1 / span 2;
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		padding: 0;
+		border-color: transparent;
+		background: none;
+	}
+	.reading .edit:hover { border-color: var(--line); }
+
+	/* Koyu bölüm uygun aralığı, çizgi şu anki değeri gösterir. */
+	.gauge { position: relative; grid-column: 1 / span 2; height: .375rem; margin-top: .375rem; background: var(--track); }
+	.gauge .range { position: absolute; inset-block: 0; background: var(--range); }
+	.gauge .needle { position: absolute; top: -.25rem; width: 3px; height: .875rem; margin-left: -1.5px; background: var(--ink); transition: left .5s; }
+	.reading[data-tone="alert"] .needle { background: var(--alert); }
+
+	.history { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
+	.tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+	.legend { display: flex; gap: 1rem; font-size: .875rem; color: var(--muted); }
+	.legend span::before { content: ""; display: inline-block; width: 1.125rem; height: 2px; margin-right: .375rem; vertical-align: middle; background: var(--series); }
+
+	.chart { position: relative; margin-top: .5rem; background: var(--surface); border-radius: .5rem; }
+	.chart svg { display: block; width: 100%; height: 15rem; touch-action: pan-y; }
+	.chart text { font-size: 12px; fill: var(--muted); }
+	.chart .grid { stroke: var(--track); }
+	.chart .cross { stroke: var(--muted); }
+	.chart path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+	#tooltip {
+		position: absolute;
+		top: .5rem;
+		padding: .375rem .625rem;
+		border: 1px solid var(--line);
+		border-radius: .25rem;
+		background: var(--surface);
+		font-size: .875rem;
+		pointer-events: none;
+	}
+	#tooltip div::before { content: ""; display: inline-block; width: .75rem; height: 2px; margin-right: .375rem; vertical-align: middle; background: var(--series); }
+
+	details { margin-top: .75rem; }
+	summary { padding: .5rem 0; cursor: pointer; }
+	table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+	th, td { padding: .375rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+
+	#events { margin: .75rem 0 0; padding: 0; list-style: none; }
+	#events li { display: grid; grid-template-columns: 4.5rem 1fr; padding: .5rem 0; border-top: 1px solid var(--line); }
+	#events time { color: var(--muted); }
+
+	dialog { width: min(24rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; color: inherit; }
+	dialog::backdrop { background: rgb(21 33 26 / .5); }
+	dialog .fields { display: flex; gap: 1rem; margin: 1rem 0; }
+	dialog label { flex: 1; }
+	dialog input { width: 100%; min-height: 2.75rem; margin-top: .25rem; padding: 0 .75rem; border: 1px solid var(--muted); border-radius: .375rem; }
+	dialog .actions { display: flex; justify-content: flex-end; gap: .5rem; }
+	dialog .primary { background: var(--ok); border-color: var(--ok); color: #fff; }
+	#limit-error { min-height: 1.5rem; color: var(--alert); }
+
+	#demo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+	#demo p { margin-right: .5rem; }
+
+	.offline .field, .offline .history { opacity: .45; }
+	[hidden] { display: none !important; }
+
+	@media (max-width: 44rem) {
+		.history { grid-template-columns: minmax(0, 1fr); }
+	}
+	@media (max-width: 32rem) {
+		.field { grid-template-columns: 1fr; gap: 1rem; }
+		.parcel .plot { height: 11rem; border-radius: .5rem .5rem 0 0 !important; }
+		.parcel .readings { border-radius: 0 0 .5rem .5rem !important; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		* { animation: none !important; transition: none !important; }
+	}
+</style>
+</head>
+<body>
+<main>
+	<div class="masthead">
+		<p><strong>Akıllı Tarla İzleme Ağı</strong> <span id="updated"></span></p>
+		<button id="sound" aria-pressed="false">Sesli uyarı kapalı</button>
+	</div>
+
+	<h1 id="headline" aria-live="polite">Karttan veri bekleniyor</h1>
+	<p id="comparison"></p>
+
+	<section class="field" id="field" aria-label="Parseller"></section>
+
+	<div class="history">
+		<section aria-labelledby="chart-title">
+			<h2 id="chart-title">Son ölçümler</h2>
+			<div class="tabs" id="tabs"></div>
+			<div class="legend">
+				<span style="--series: var(--parcel-1)">Parsel 1</span>
+				<span style="--series: var(--parcel-2)">Parsel 2</span>
+			</div>
+			<div class="chart">
+				<svg id="chart" role="img" aria-labelledby="chart-title"></svg>
+				<div id="tooltip" hidden></div>
+			</div>
+			<details id="table-details">
+				<summary>Ölçümleri tablo olarak göster</summary>
+				<table>
+					<thead><tr><th>Saat</th><th>Parsel 1</th><th>Parsel 2</th></tr></thead>
+					<tbody id="rows"></tbody>
+				</table>
+			</details>
+		</section>
+		<section aria-labelledby="events-title">
+			<h2 id="events-title">Olaylar</h2>
+			<ul id="events"><li><span></span>Henüz bir uyarı olmadı.</li></ul>
+		</section>
+	</div>
+
+	<section id="demo" aria-label="Demo" hidden>
+		<p><strong>Demo:</strong> Bu değerler karttan gelmiyor.</p>
+	</section>
+</main>
+
+<dialog id="limits" aria-labelledby="limits-title">
+	<form id="limits-form" novalidate>
+		<h2 id="limits-title"></h2>
+		<div class="fields">
+			<label id="min-field">En az <input id="min" type="number" step="any" inputmode="decimal"></label>
+			<label>En çok <input id="max" type="number" step="any" inputmode="decimal"></label>
+		</div>
+		<p id="limit-error" role="alert"></p>
+		<div class="actions">
+			<button type="button" id="cancel">Vazgeç</button>
+			<button class="primary">Kaydet</button>
+		</div>
+	</form>
+</dialog>
+
+<script>
+const POLL_MS = 2000;
+const HISTORY_MS = 10 * 60 * 1000;
+const MIN_SPAN_MS = 60 * 1000;
+const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
+
+// scale: göstergenin ve grafiğin uçları; headline: ana başlıkta parsel adından sonra gelen cümle.
+const MEASUREMENTS = {
+	soil: { label: 'Toprak nemi', scale: [0, 100], format: v => `%${Math.round(v)}`,
+		low: 'Kuru', high: 'Fazla ıslak', headline: { low: 'toprağı kuru', high: 'toprağı fazla ıslak' } },
+	temperature: { label: 'Sıcaklık', scale: [0, 50], format: v => `${v.toFixed(1).replace('.', ',')} °C`,
+		low: 'Soğuk', high: 'Sıcak', headline: { low: 'havası soğuk', high: 'havası sıcak' } },
+	humidity: { label: 'Hava nemi', scale: [0, 100], format: v => `%${Math.round(v)}`,
+		low: 'Kuru', high: 'Fazla nemli', headline: { low: 'havası kuru', high: 'havası fazla nemli' } },
+	rain: { label: 'Yağmur', scale: [0, 100], format: v => `%${Math.round(v)}`, high: 'Yağıyor', normal: 'Yağmıyor' },
+};
+const KEYS = Object.keys(MEASUREMENTS);
+const OWNER = ["Parsel 1'in", "Parsel 2'nin"];
+
+const $ = id => document.getElementById(id);
+const time = t => new Date(t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const isAlert = (key, item) => item.status === 'fault' || (key !== 'rain' && item.status !== 'normal');
+
+let parcels = null;
+let history = [];
+let events = [];
+let selected = 'soil';
+let hoverIndex = null;
+let audio = null;
+let editing = null;
+
+function el(tag, props = {}, ...children) {
+	const node = Object.assign(document.createElement(tag), props);
+	node.append(...children);
+	return node;
+}
+
+/* Parseller */
+
+function fieldSvg(index) {
+	let rows = '';
+	for (let y = 30; y < 300; y += 42) {
+		rows += `<line class="furrow" x1="0" x2="600" y1="${y + 6}" y2="${y + 6}"/>`;
+		for (let x = 24; x < 600; x += 48) {
+			rows += `<path class="leaf" d="M${x} ${y + 4}c-13-1-16-10-15-15 9 0 15 5 15 15c0-10 6-15 15-15 1 5-2 14-15 15z"/>`;
+		}
+	}
+	return `<svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+		<defs><pattern id="rain-${index}" width="30" height="36" patternUnits="userSpaceOnUse">
+			<path d="M8 4v11M23 21v11" stroke="#fff" stroke-width="2" stroke-opacity=".8"/></pattern></defs>
+		${rows}<rect class="drops" y="-36" width="600" height="336" fill="url(#rain-${index})"/></svg>`;
+}
+
+const PENCIL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></svg>';
+
+const views = OWNER.map((owner, index) => {
+	const plot = el('div', { className: 'plot', innerHTML: fieldSvg(index) });
+	const moisture = el('span', { className: 'moisture', textContent: '–' });
+	plot.append(el('div', { className: 'sign' },
+		el('h2', { textContent: `Parsel ${index + 1}` }), moisture, el('small', { textContent: 'toprak nemi' })));
+
+	const readings = el('ul', { className: 'readings' });
+	const items = {};
+	for (const key of KEYS) {
+		const { label } = MEASUREMENTS[key];
+		const value = el('span', { className: 'value', textContent: key === 'soil' ? '' : '–' });
+		const state = el('span', { className: 'state' });
+		const range = el('span', { className: 'range' });
+		const needle = el('span', { className: 'needle', hidden: true });
+		const edit = el('button', { className: 'edit', innerHTML: PENCIL, title: 'Aralığı değiştir' });
+		edit.setAttribute('aria-label', `${owner} ${label.toLocaleLowerCase('tr')} aralığını değiştir`);
+		edit.onclick = () => openLimits(index, key);
+		const row = el('li', { className: 'reading' },
+			el('span', {}, el('span', { textContent: label }), el('br'), state), value, edit,
+			el('div', { className: 'gauge' }, range, needle));
+		readings.append(row);
+		items[key] = { row, value, state, range, needle };
+	}
+	$('field').append(el('article', { className: 'parcel' }, plot, readings));
+	return { plot, moisture, items };
+});
+
+// Kuru toprak açık, ıslak toprak koyu kahverengi.
+function soilColor(percent) {
+	const dry = [214, 180, 131], wet = [66, 42, 26];
+	return `rgb(${dry.map((c, i) => Math.round(c + (wet[i] - c) * percent / 100)).join(' ')})`;
+}
+
+function stateText(key, item) {
+	const m = MEASUREMENTS[key];
+	if (item.status === 'fault') return 'Sensörden veri gelmiyor';
+	if (key === 'rain') return item.status === 'high' ? m.high : m.normal;
+	const range = `${m.format(item.min)} – ${m.format(item.max)}`.replaceAll(',0', '');
+	return item.status === 'normal' ? `Uygun aralık ${range}` : `${m[item.status]}, uygun aralık ${range}`;
+}
+
+function renderParcels() {
+	parcels.forEach((parcel, index) => {
+		const { plot, moisture, items } = views[index];
+		const soil = parcel.soil;
+		plot.dataset.soil = soil.status;
+		plot.dataset.rain = parcel.rain.status === 'high';
+		plot.style.setProperty('--soil', soil.value === null ? '#b9c0bb' : soilColor(soil.value));
+		moisture.textContent = soil.value === null ? '–' : MEASUREMENTS.soil.format(soil.value);
+
+		for (const key of KEYS) {
+			const item = parcel[key], view = items[key], m = MEASUREMENTS[key];
+			const position = v => Math.min(100, Math.max(0, (v - m.scale[0]) / (m.scale[1] - m.scale[0]) * 100));
+			view.row.dataset.tone = isAlert(key, item) ? 'alert' : key === 'rain' && item.status === 'high' ? 'rain' : '';
+			// Toprak nemi zaten parselin tabelasında büyük yazıyor.
+			if (key !== 'soil') view.value.textContent = item.value === null ? '–' : m.format(item.value);
+			view.state.textContent = stateText(key, item);
+			const from = position(item.min ?? m.scale[0]);
+			view.range.style.left = `${from}%`;
+			view.range.style.width = `${position(item.max) - from}%`;
+			view.needle.hidden = item.value === null;
+			if (item.value !== null) view.needle.style.left = `${position(item.value)}%`;
+		}
+	});
+}
+
+function alertText(index, key, status) {
+	const m = MEASUREMENTS[key];
+	return status === 'fault'
+		? `${OWNER[index]} ${m.label.toLocaleLowerCase('tr')} sensöründen veri gelmiyor`
+		: `${OWNER[index]} ${m.headline[status]}`;
+}
+
+function setText(node, text) {
+	if (node.textContent !== text) node.textContent = text;
+}
+
+function renderHeadline() {
+	const alerts = parcels.flatMap((parcel, index) =>
+		KEYS.filter(key => isAlert(key, parcel[key])).map(key => alertText(index, key, parcel[key].status)));
+	setText($('headline'), alerts.length === 0 ? 'İki parsel de uygun aralıkta'
+		: alerts.length === 1 ? alerts[0] : `${alerts[0]}, ${alerts.length - 1} uyarı daha var`);
+	$('headline').classList.toggle('alert', alerts.length > 0);
+
+	const [a, b] = parcels.map(parcel => parcel.soil.value);
+	const difference = a === null || b === null ? null : Math.round(a) - Math.round(b);
+	setText($('comparison'), difference === null ? '' : difference === 0 ? 'İki parselin toprak nemi aynı.'
+		: `Parsel ${difference < 0 ? 1 : 2}, diğer parselden ${Math.abs(difference)} puan daha kuru.`);
+}
+
+/* Olaylar */
+
+function recordEvents(previous) {
+	let alarm = false;
+	parcels.forEach((parcel, index) => KEYS.forEach(key => {
+		const before = previous?.[index][key].status ?? 'normal', now = parcel[key].status;
+		if (before === now) return;
+		let text;
+		if (isAlert(key, parcel[key])) {
+			text = alertText(index, key, now);
+			alarm = true;
+		} else if (key === 'rain' && now === 'high') text = `Parsel ${index + 1}'de yağmur başladı`;
+		else if (key === 'rain' && before === 'high') text = `Parsel ${index + 1}'de yağmur durdu`;
+		else text = `${OWNER[index]} ${MEASUREMENTS[key].label.toLocaleLowerCase('tr')} normale döndü`;
+		events.unshift({ t: Date.now(), text });
+	}));
+	events = events.slice(0, 12);
+	if (events.length) {
+		$('events').replaceChildren(...events.map(e =>
+			el('li', {}, el('time', { textContent: time(e.t).slice(0, 5) }), el('span', { textContent: e.text }))));
+	}
+	if (alarm && audio) beep();
+}
+
+function beep() {
+	const tone = audio.createOscillator(), volume = audio.createGain();
+	tone.frequency.value = 740;
+	volume.gain.value = .15;
+	tone.connect(volume).connect(audio.destination);
+	tone.start();
+	tone.stop(audio.currentTime + .3);
+}
+
+// Tarayıcı sesi yalnızca bir dokunuştan sonra açtığı için varsayılan kapalı.
+$('sound').onclick = () => {
+	if (audio) { audio.close(); audio = null; }
+	else { audio = new AudioContext(); beep(); }
+	$('sound').setAttribute('aria-pressed', Boolean(audio));
+	$('sound').textContent = audio ? 'Sesli uyarı açık' : 'Sesli uyarı kapalı';
+};
+
+/* Geçmiş */
+
+for (const key of KEYS) {
+	const tab = el('button', { textContent: MEASUREMENTS[key].label });
+	tab.setAttribute('aria-pressed', key === selected);
+	tab.onclick = () => {
+		selected = key;
+		for (const other of $('tabs').children) other.setAttribute('aria-pressed', other === tab);
+		renderHistory();
+	};
+	$('tabs').append(tab);
+}
+
+const PAD = { left: 48, right: 16, top: 16, bottom: 28 };
+
+const span = () => Math.max(MIN_SPAN_MS, history.length ? history.at(-1).t - history[0].t : 0);
+
+function renderHistory() {
+	const svg = $('chart'), width = svg.clientWidth, height = svg.clientHeight;
+	const { scale: [low, high], format } = MEASUREMENTS[selected];
+	const end = history.at(-1)?.t ?? Date.now();
+	const x = t => PAD.left + (1 - (end - t) / span()) * (width - PAD.left - PAD.right);
+	const y = v => height - PAD.bottom - (v - low) / (high - low) * (height - PAD.top - PAD.bottom);
+
+	let content = '';
+	for (let i = 0; i <= 2; i++) {
+		const v = low + (high - low) * i / 2;
+		content += `<line class="grid" x1="${PAD.left}" x2="${width - PAD.right}" y1="${y(v)}" y2="${y(v)}"/>
+			<text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${selected === 'temperature' ? `${v} °C` : format(v)}</text>`;
+	}
+	content += `<text x="${PAD.left}" y="${height - 8}">${Math.round(span() / 60000)} dk önce</text>
+		<text x="${width - PAD.right}" y="${height - 8}" text-anchor="end">Şimdi</text>`;
+
+	OWNER.forEach((_, index) => {
+		let path = '', drawing = false;
+		for (const point of history) {
+			const v = point.values[index][selected];
+			if (v === null) { drawing = false; continue; }
+			path += `${drawing ? 'L' : 'M'}${x(point.t).toFixed(1)} ${y(v).toFixed(1)}`;
+			drawing = true;
+		}
+		content += `<path d="${path}" stroke="var(--parcel-${index + 1})"/>`;
+	});
+
+	const point = history[hoverIndex];
+	$('tooltip').hidden = !point;
+	if (point) {
+		content += `<line class="cross" x1="${x(point.t)}" x2="${x(point.t)}" y1="${PAD.top}" y2="${height - PAD.bottom}"/>`;
+		$('tooltip').replaceChildren(el('span', { textContent: time(point.t) }), ...point.values.map((values, index) => {
+			const line = el('div', {}, el('strong', { textContent: values[selected] === null ? '–' : format(values[selected]) }), ` Parsel ${index + 1}`);
+			line.style.setProperty('--series', `var(--parcel-${index + 1})`);
+			return line;
+		}));
+		const right = x(point.t) > width / 2;
+		$('tooltip').style.left = right ? 'auto' : `${x(point.t) + 12}px`;
+		$('tooltip').style.right = right ? `${width - x(point.t) + 12}px` : 'auto';
+	}
+	svg.innerHTML = content;
+
+	if ($('table-details').open) {
+		$('rows').replaceChildren(...history.slice(-15).reverse().map(p => el('tr', {},
+			el('td', { textContent: time(p.t) }),
+			...p.values.map(v => el('td', { textContent: v[selected] === null ? '–' : format(v[selected]) })))));
+	}
+}
+
+$('chart').onpointermove = event => {
+	if (!history.length) return;
+	const box = $('chart').getBoundingClientRect();
+	const ratio = (event.clientX - box.left - PAD.left) / (box.width - PAD.left - PAD.right);
+	const target = history.at(-1).t - (1 - ratio) * span();
+	hoverIndex = history.reduce((best, p, i) => Math.abs(p.t - target) < Math.abs(history[best].t - target) ? i : best, 0);
+	renderHistory();
+};
+$('chart').onpointerleave = () => { hoverIndex = null; renderHistory(); };
+$('table-details').ontoggle = renderHistory;
+addEventListener('resize', renderHistory);
+
+/* Aralık değiştirme */
+
+function openLimits(index, key) {
+	if (!parcels) return;
+	const item = parcels[index][key];
+	editing = { index, key };
+	$('limits-title').textContent = key === 'rain'
+		? `Parsel ${index + 1}: yağmur sınırı`
+		: `Parsel ${index + 1}: ${MEASUREMENTS[key].label.toLocaleLowerCase('tr')} aralığı`;
+	$('min-field').hidden = item.min === null;
+	$('min').value = item.min ?? 0;
+	$('max').value = item.max;
+	$('limit-error').textContent = '';
+	$('limits').showModal();
+}
+
+$('cancel').onclick = () => $('limits').close();
+
+$('limits-form').onsubmit = async event => {
+	event.preventDefault();
+	const min = $('min').valueAsNumber, max = $('max').valueAsNumber;
+	if (Number.isNaN(min) || Number.isNaN(max)) {
+		$('limit-error').textContent = 'İki alana da sayı yaz.';
+		return;
+	}
+	try {
+		update(await source.setLimits(editing.index, editing.key, min, max));
+		$('limits').close();
+	} catch (error) {
+		$('limit-error').textContent = error.message;
+	}
+};
+
+/* Veri kaynağı */
+
+const card = {
+	async read() {
+		const response = await fetch('/api/data', { signal: AbortSignal.timeout(5000) });
+		if (!response.ok) throw new Error('Kart yanıt vermedi.');
+		return (await response.json()).parcels;
+	},
+	async setLimits(index, measurement, min, max) {
+		let response;
+		try {
+			response = await fetch('/api/limits', {
+				method: 'POST',
+				body: new URLSearchParams({ parcel: index + 1, measurement, min, max }),
+				signal: AbortSignal.timeout(5000),
+			});
+		} catch {
+			throw new Error('Karta ulaşılamadı. Wi-Fi bağlantını kontrol et.');
+		}
+		if (response.status === 400) throw new Error('Aralık çok dar. En çok değerini yükselt veya en az değerini düşür.');
+		if (!response.ok) throw new Error('Kart aralığı kaydedemedi.');
+		return (await response.json()).parcels;
+	},
+};
+
+function createDemo() {
+	const start = () => ({
+		soil: { value: 52, min: 30, max: 70, target: 52 },
+		temperature: { value: 22, min: 10, max: 30, target: 22 },
+		humidity: { value: 48, min: 30, max: 70, target: 48 },
+		rain: { value: 0, min: null, max: 23, target: 0 },
+	});
+	const state = [start(), start()];
+	state[1].soil.value = state[1].soil.target = 44;
+	const snapshot = () => state.map(parcel => Object.fromEntries(KEYS.map(key => {
+		const { value, min, max } = parcel[key];
+		return [key, { value, min, max, status: value > max ? 'high' : min !== null && value < min ? 'low' : 'normal' }];
+	})));
+
+	const actions = [
+		["Parsel 2'yi kurut", () => { state[1].soil.target = 14; }],
+		["Parsel 2'yi sula", () => { state[1].soil.target = 58; }],
+		['Yağmuru başlat', () => state.forEach(p => { p.rain.target = 70; p.soil.target = 78; })],
+		['Yağmuru durdur', () => state.forEach(p => { p.rain.target = 0; p.soil.target = 55; })],
+	];
+	$('demo').hidden = false;
+	$('demo').append(...actions.map(([textContent, onclick]) => el('button', { textContent, onclick })));
+
+	return {
+		async read() {
+			for (const parcel of state) for (const key of KEYS) {
+				const item = parcel[key];
+				const noise = key === 'rain' && item.target === 0 ? 0 : Math.random() - .5;
+				item.value = Math.min(100, Math.max(0, item.value + (item.target - item.value) * .3 + noise));
+			}
+			return snapshot();
+		},
+		async setLimits(index, key, min, max) {
+			if (max - min <= 6) throw new Error('Aralık çok dar. En çok değerini yükselt veya en az değerini düşür.');
+			Object.assign(state[index][key], { min: state[index][key].min === null ? null : min, max });
+			return snapshot();
+		},
+	};
+}
+
+const source = DEMO ? createDemo() : card;
+
+function update(next) {
+	const previous = parcels;
+	parcels = next;
+	recordEvents(previous);
+	renderParcels();
+	renderHeadline();
+}
+
+async function poll() {
+	try {
+		update(await source.read());
+		const now = Date.now();
+		history.push({ t: now, values: parcels.map(p => Object.fromEntries(KEYS.map(key => [key, p[key].value]))) });
+		const expired = history.findIndex(p => p.t >= now - HISTORY_MS);
+		history = history.slice(expired);
+		if (hoverIndex !== null) hoverIndex = Math.max(0, hoverIndex - expired);
+		renderHistory();
+		$('updated').textContent = `son ölçüm ${time(now)}`;
+		document.body.classList.remove('offline');
+	} catch {
+		document.body.classList.add('offline');
+		setText($('headline'), 'Kartla bağlantı yok');
+		$('headline').classList.add('alert');
+		setText($('comparison'), 'Kartın Wi-Fi ağına bağlı olduğunu kontrol et. Sayfa kendiliğinden yeniden dener.');
+	}
+	setTimeout(poll, POLL_MS);
+}
+
+renderHistory();
+poll();
+</script>
+</body>
+</html>

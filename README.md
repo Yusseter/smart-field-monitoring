@@ -1,0 +1,46 @@
+# Smart Field Monitoring
+
+A Deneyap Kart project that measures the soil moisture, air temperature, air humidity and rain of two field parcels and shows them on a web page served by the card itself. It is the graduation project of the TeknoTürk team, made for small farmers who want to see the state of each parcel without walking the field.
+
+The card opens its own Wi-Fi network, so no internet connection is needed. It compares every reading with the range set for that parcel and reports values that are too low, too high or missing. It only informs; it never waters or acts on its own.
+
+## Installation
+
+1. Install [Visual Studio Code](https://code.visualstudio.com/) and its PlatformIO IDE extension.
+2. Connect the card with a USB cable.
+3. Upload the firmware with the environment that matches your card:
+
+| Card | Command |
+| --- | --- |
+| Deneyap Kart 1A | `pio run -e deneyapkart1A -t upload` |
+| Deneyap Kart 1A v2 | `pio run -e deneyapkart1Av2 -t upload` |
+| Deneyap Kart | `pio run -e deneyapkart -t upload` |
+
+## Wiring
+
+| Sensor | Parcel 1 | Parcel 2 |
+| --- | --- | --- |
+| DHT11 (temperature and humidity) | `D0` | `D1` |
+| HW-080 (soil moisture, analog output) | `A0` | `A1` |
+| MD-RD raindrops module (analog output) | `A2` | `A3` |
+
+> [!WARNING]
+> Power the analog sensors from 3.3 V. An output above 3.3 V can damage the card.
+
+## Usage
+
+1. Connect your phone or computer to the `DeneyapIzleme` network with the password `12345678`.
+2. Open `http://192.168.4.1` in the browser. If the phone warns that the network has no internet, stay connected.
+3. Use the pencil button next to a measurement to change its range. The card remembers the ranges after a restart.
+
+Open `web/index.html` directly in a browser to try the page without a card. It then runs on demo data and says so at the bottom.
+
+## Configuration
+
+`src/config.h` holds the network name and password, the pins, the measurement interval and the sensor calibration. To calibrate a sensor, write the raw values it gives when completely dry and completely wet.
+
+## Project Structure
+
+- `src/`: firmware, settings and the alarm logic
+- `web/`: the web page embedded in the firmware
+- `test/`: tests of the alarm logic, run with `pio test -e native`

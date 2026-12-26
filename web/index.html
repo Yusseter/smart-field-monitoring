@@ -348,6 +348,14 @@
 				<tbody id="rows"></tbody>
 			</table>
 		</section>
+		<section id="records" aria-labelledby="records-title" hidden>
+			<h2 id="records-title">Bağlantı yokken kaydedilenler</h2>
+			<p><span id="records-note"></span> <a id="records-file" href="/api/records" download="olcumler.csv" hidden>Dosyayı indir</a></p>
+			<table id="records-table" hidden>
+				<thead><tr><th>Saat</th><th>Parsel 1</th><th>Parsel 2</th></tr></thead>
+				<tbody id="record-rows"></tbody>
+			</table>
+		</section>
 	</div>
 
 	<div class="view" id="sor-view" hidden>
@@ -393,6 +401,7 @@ const POLL_MS = 2000;
 const HISTORY_MS = 10 * 60 * 1000;
 const MIN_SPAN_MS = 60 * 1000;
 const MESSAGE_MS = 8000;
+const RECORDS_SHOWN = 200;
 // Kartın ağında internet olmadığı için sohbet yalnızca internetteki sitede açılır; adres boşsa gizli kalır.
 const CHAT_URL = 'https://smart-field-chat.yusseter.workers.dev';
 // Sayfa karttan açılmadıysa yalnızca test modu çalışır.
@@ -616,6 +625,7 @@ for (const key of KEYS) {
 		selected = key;
 		for (const other of $('tabs').children) other.setAttribute('aria-pressed', other === tab);
 		renderHistory();
+		renderRecords();
 	};
 	$('tabs').append(tab);
 }
@@ -682,6 +692,61 @@ $('chart').onpointermove = event => {
 };
 $('chart').onpointerleave = () => { hoverIndex = null; renderHistory(); };
 addEventListener('resize', renderHistory);
+
+/* SD karttaki kayıtlar */
+
+let records = [];
+let recordsSize = 0;
+
+// Dosya biçimi src/main.cpp içindeki saveLog işlevinde anlatılıyor.
+function parseRecords(text) {
+	const rows = [];
+	let boot = { offset: null };
+	for (const line of text.split('\n')) {
+		const cells = line.split(',');
+		const numbers = cells.map(cell => cell === '' ? null : Number(cell));
+		if (line === 'acilis') boot = { offset: null };
+		else if (cells[0] === 'saat' && cells.length === 3) boot.offset = numbers[2] - numbers[1];
+		else if (cells.length === 1 + OWNER.length * KEYS.length && !numbers.some(Number.isNaN)) {
+			rows.push({ boot, uptime: numbers[0], values: OWNER.map((_, index) =>
+				Object.fromEntries(KEYS.map((key, k) => [key, numbers[1 + index * KEYS.length + k]]))) });
+		}
+	}
+	return rows;
+}
+
+function recordTime({ boot, uptime }) {
+	if (boot.offset === null) return 'Saat bilinmiyor';
+	return new Date((boot.offset + uptime) * 1000).toLocaleString('tr',
+		{ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function renderRecords() {
+	const { format } = MEASUREMENTS[selected];
+	$('record-rows').replaceChildren(...records.slice(-RECORDS_SHOWN).reverse().map(record => el('tr', {},
+		el('td', { textContent: recordTime(record) }),
+		...record.values.map(v => el('td', { textContent: v[selected] === null ? '–' : format(v[selected]) })))));
+}
+
+async function loadRecords({ ready, size }) {
+	if (ready && size !== recordsSize) {
+		try {
+			const response = await fetch('/api/records', { signal: AbortSignal.timeout(30000) });
+			if (!response.ok) throw new Error('Kayıtlar okunamadı.');
+			records = parseRecords(await response.text());
+			recordsSize = size;
+			renderRecords();
+		} catch {
+			// Boyut güncellenmediği için sonraki ölçümde yeniden denenir.
+		}
+	}
+	setText($('records-note'), !ready ? 'SD kart okunamıyor. Kartın yuvaya tam oturduğunu kontrol et.'
+		: !records.length ? 'Henüz kayıt yok. Bağlantı koparsa ölçümler SD karta yazılır.'
+		: records.length > RECORDS_SHOWN ? `${records.length} ölçüm kaydedildi, son ${RECORDS_SHOWN} tanesi listede.`
+		: `${records.length} ölçüm kaydedildi.`);
+	$('records-table').hidden = !records.length;
+	$('records-file').hidden = !ready || !records.length;
+}
 
 /* Aralık değiştirme */
 
@@ -786,9 +851,12 @@ addEventListener('hashchange', showView);
 
 const card = {
 	async read() {
-		const response = await fetch('/api/data', { signal: AbortSignal.timeout(5000) });
+		// Kartın saati olmadığı için kayıtların saatini sayfa bildirir.
+		const response = await fetch(`/api/data?now=${Math.floor(Date.now() / 1000)}`, { signal: AbortSignal.timeout(5000) });
 		if (!response.ok) throw new Error('Kart yanıt vermedi.');
-		return (await response.json()).parcels;
+		const { parcels, log } = await response.json();
+		await loadRecords(log);
+		return parcels;
 	},
 	async setLimits(index, measurement, min, max) {
 		let response;
@@ -880,6 +948,7 @@ function use(next) {
 	const testing = source === test;
 	document.body.classList.toggle('testing', testing);
 	$('test').hidden = !testing;
+	$('records').hidden = testing;
 	$('test-toggle').setAttribute('aria-pressed', testing);
 	$('messages').replaceChildren();
 	renderEvents();

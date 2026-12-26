@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - web/**
+      - src/**
+      - scripts/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -24,6 +26,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - run: python scripts/build-sketch.py && cp dist/smart-field-monitoring.zip web/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

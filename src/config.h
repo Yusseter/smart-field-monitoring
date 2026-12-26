@@ -9,6 +9,22 @@ const int WIFI_CHANNEL = 6;
 
 const unsigned long MEASURE_INTERVAL_MS = 2000;
 
+// Sayfa bu süre boyunca veri istemezse bağlantı kopmuş sayılır ve ölçümler SD karta yazılır.
+const unsigned long PAGE_TIMEOUT_MS = 6000;
+const unsigned long SD_RETRY_MS = 30000;
+const char* const LOG_PATH = "/olcumler.csv";
+
+struct SdPins {
+	int8_t sck, miso, mosi, cs;
+};
+
+// İlk Deneyap Kart'ta SD kart yuvası yok.
+#ifdef ARDUINO_DYDK
+const SdPins SD_PINS = {-1, -1, -1, -1};
+#else
+const SdPins SD_PINS = {SDCK, SDMI, SDMO, SDCS};
+#endif
+
 struct ParcelPins {
 	uint8_t dht;
 	uint8_t soil;

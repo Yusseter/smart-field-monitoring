@@ -7,6 +7,7 @@
 - `src/`: Kart kodu; donanıma bağlı ayarlar yalnızca `config.h` içinde, alarm mantığı Arduino'ya bağlı olmayan `threshold.h` içinde
 - `web/`: Firmware'e gömülen tek dosyalık arayüz
 - `.github/workflows/`: `web/` klasörünü test modunda, Arduino IDE paketini de indirilebilir dosya olarak GitHub Pages'te yayımlayan workflow
+- `docs/releases/`: Release gövdelerinin birebir kopyaları; `release-notes.yml` GitHub'daki gövdeyi bunlardan günceller
 - `chat/`: İnternetteki sitenin sohbetini çalıştıran Cloudflare Worker (`smart-field-chat`)
 - `scripts/`: Arduino IDE paketini `dist/` içine üreten script
 - `test/`: Alarm mantığının bilgisayarda çalışan testleri

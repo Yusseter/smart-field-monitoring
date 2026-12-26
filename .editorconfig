@@ -16,3 +16,8 @@ indent_size = 4
 [*.{json,jsonc,yml,md}]
 indent_style = space
 indent_size = 2
+
+# Exact release bodies
+[docs/releases/**]
+trim_trailing_whitespace = unset
+insert_final_newline = unset

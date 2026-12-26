@@ -6,6 +6,10 @@ The card opens its own Wi-Fi network, so no internet connection is needed. It co
 
 ## Installation
 
+The quickest way for a Deneyap Kart 1A v2 is the ready-to-load firmware: download `smart-field-monitoring-1a-v2.bin` from the [latest release](https://github.com/Yusseter/smart-field-monitoring/releases/latest) and follow the steps in its notes. It needs no IDE or library.
+
+To build the firmware yourself:
+
 1. Install [Visual Studio Code](https://code.visualstudio.com/) and its PlatformIO IDE extension.
 2. Connect the card with a USB cable.
 3. Upload the firmware with the environment that matches your card:
